@@ -1,4 +1,10 @@
 # 🏥 CareLink — Architecture v0.4
+
+> ⚠️ **Design document, not current behaviour.** This describes the v0.4 target
+> design. Much of it is not implemented (see [`review-v0.4.md`](./review-v0.4.md)
+> and [`roadmap.md`](./roadmap.md)). CareLink is an experimental prototype, not a
+> medical device.
+
 **Resilient Multi-layer IoT Network for Hospital Ward Monitoring**
 
 CareLink is a resilient, multi-layer IoT network designed for hospital ward monitoring, integrating real-time clinical analytics with fault-tolerant communication and local autonomy at every level.
@@ -41,7 +47,7 @@ Three devices coexist on the same I2C bus using unique hexadecimal addresses:
 | ------ | ----------- | -------- |
 | **SSD1306 OLED** | 0x3C | Local visual feedback and status |
 | **MAX30102** | 0x57 | Pulse oximetry and heart rate |
-| **MAX30205** | 0x48 | Clinical-grade body temperature |
+| **MAX30205** | 0x48 | Body temperature |
 
 This configuration enables compact, low-power bedside monitoring.
 
@@ -82,7 +88,7 @@ CareLink uses a tiered, fault-tolerant communication model:
    - Remote dashboards  
 
 3. **SD Logging (Gateway Fallback)**  
-   - Guaranteed data retention  
+   - Local CSV log on SD card  
    - CSV format for interoperability  
 
 4. **LoRa Mesh (Future Layer)**  
@@ -131,7 +137,7 @@ This transforms CareLink from a simple mesh into a clinical edge analytics platf
 
 - **Visual urgency** on Patient and Nurse nodes via OLED inversion  
 - **Local autonomy**: alerts remain active even without network  
-- **SD fallback**: no data loss during outages  
+- **SD fallback**: local CSV log while the network is down  
 - **Modular firmware**: each node operates independently  
 - **Power resilience**: designed for mains with optional battery  
 

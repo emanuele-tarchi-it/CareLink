@@ -1,5 +1,10 @@
 # 🌐 Captive Portal — v0.4
 
+> ⚠️ **Design document, not current behaviour.** This describes the v0.4 target
+> design. Much of it is not implemented (see [`review-v0.4.md`](./review-v0.4.md)
+> and [`roadmap.md`](./roadmap.md)). CareLink is an experimental prototype, not a
+> medical device.
+
 The Patient Node exposes a Wi‑Fi Access Point on first boot or after a factory reset.  
 This allows bedside configuration without external tools or serial access.
 

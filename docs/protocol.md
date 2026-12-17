@@ -1,4 +1,10 @@
 # 📡 CareLink — Communication Protocol (v0.4)
+
+> ⚠️ **Design document, not current behaviour.** This describes the v0.4 target
+> design. Much of it is not implemented (see [`review-v0.4.md`](./review-v0.4.md)
+> and [`roadmap.md`](./roadmap.md)). CareLink is an experimental prototype, not a
+> medical device.
+
 > **Binary‑Optimized Protocol for Resilient Clinical Telemetry & Secure Pairing**
 
 This document defines the binary communication standards for the CareLink Mesh System.  

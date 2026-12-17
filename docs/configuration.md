@@ -1,5 +1,10 @@
 # ⚙️ CareLink Configuration — v0.4
 
+> ⚠️ **Design document, not current behaviour.** This describes the v0.4 target
+> design. Much of it is not implemented (see [`review-v0.4.md`](./review-v0.4.md)
+> and [`roadmap.md`](./roadmap.md)). CareLink is an experimental prototype, not a
+> medical device.
+
 CareLink v0.4 introduces a unified and persistent configuration system for each Patient Node.  
 Configuration is performed through a captive portal on first boot or after a factory reset.
 

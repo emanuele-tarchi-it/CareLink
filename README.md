@@ -18,7 +18,7 @@
 # 🏥 **CareLink**  
 ### *Born in the ward. Built for the ward.*
 
-![Version](https://img.shields.io/badge/Version-0.4-blue)
+![Status](https://img.shields.io/badge/Status-prototype%20%E2%80%94%20M0%20in%20progress-lightgrey)
 ![Platform](https://img.shields.io/badge/Platform-ESP8266--ESP32-orange)
 ![Framework](https://img.shields.io/badge/Framework-Arduino/PlatformIO-blue)
 ![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)
@@ -50,66 +50,54 @@ A way to honor what I learned in healthcare, and to grow through engineering.
 
 ---
 
-# ✨ **What’s New in v0.4 — Clinical Telemetry Release**
+# 🚧 **Project Status — Prototype Under Reconstruction**
 
-Version 0.4 is where CareLink becomes a **fully functional clinical system**, not just a concept.
+> **CareLink is an experimental prototype. It is not a medical device, it is not
+> certified, and it must not be used to monitor real patients.** No real patient
+> data is used anywhere in this project. Nothing in this repository is a clinical
+> claim: thresholds and indices in the firmware are experimental and unvalidated.
 
-### 📡 Real‑Time Telemetry  
-Patient Nodes now send continuous, low‑latency clinical data:
+An internal review of v0.4 ([`docs/review-v0.4.md`](./docs/review-v0.4.md)) found
+that the documentation was ahead of the code. CareLink is now being rebuilt from
+the foundations, one milestone at a time (see [`docs/roadmap.md`](./docs/roadmap.md)).
 
-- Heart Rate  
-- SpO₂  
-- Body Temperature  
-- Shock Index  
-- Clinical alerts (SOS, Infection, Shock)
+**Current milestone: M0 — "it builds and it boots".**
 
-### 👩‍⚕️ Nurse‑First Model  
-Every alert is validated by the Nurse Node.  
-Technology supports — it never overrides clinical judgment.
+What is true today:
 
-### 🖥️ Gateway Dashboard  
-The M5Stack Gateway becomes a compact clinical hub:
+- The three PlatformIO environments (`patient_node`, `nurse_node`,
+  `gateway_m5stack`) build, locally and in CI.
+- Each node prints a boot log on Serial (node name, firmware version,
+  result of each init step).
+- The Patient Node uses real, maintained drivers for MAX30102 and MAX30205.
+  There is no simulated sensor mode.
 
-- last active alert  
-- real‑time vitals  
-- 300‑sample trend graph  
-- bed selection menu  
-- SD logging  
-- offline‑first behavior
+What is **not** true yet:
 
-### 💾 SD Logging  
-All telemetry is stored in `pending.csv`, ready for cloud sync in v0.5.
+- The Patient → Nurse → Gateway chain is **not implemented**: the Nurse Node
+  does not relay Patient telemetry, and nodes are not paired at runtime.
+- ESP-NOW traffic is **not encrypted or authenticated**.
+- Link reliability (ACK, retries, sequence numbers) is not designed yet.
+- Clinical logic is not reviewed: the "shock index" (HR/SpO₂) and its
+  `SHOCK` alert are known to be wrong and are scheduled for removal/rework in M2.
+- Nothing has been tested on hardware as part of M0 yet.
 
-### 🔌 ESP‑NOW Mesh  
-A resilient, infrastructure‑free communication layer.  
-No Wi‑Fi. No router. No single point of failure.
+### Hardware
 
----
+| Node | Board | Notes |
+| ---- | ----- | ----- |
+| Patient | HW-364A (ESP8266 ESP-12F + SSD1306 0.96" OLED) | I2C SDA=GPIO14, SCL=GPIO12; OLED 0x3C, MAX30102 0x57, MAX30205 0x48 |
+| Nurse | HW-364A (ESP8266 ESP-12F + SSD1306 0.96" OLED) | SOS button on GPIO0 (FLASH) |
+| Gateway | M5Stack Core (ESP32) | LCD, SD card, 3 buttons |
 
-# 🧱 **Where CareLink Is Going — v0.5 and Beyond**
+### Build
 
-CareLink is not a static project.  
-It evolves, just as I do.
-
-### 🔜 v0.5 — Escalation & Cloud Sync  
-- Doctor Node  
-- Nurse‑validated escalation  
-- MQTT cloud publishing  
-- Remote dashboard  
-- Modern setup workflow (Captive Portal v2)
-
-### 🔭 v0.6 — Mesh Networking  
-- LoRa mesh backbone  
-- Multi‑hop routing  
-- Ward‑wide coverage  
-- Redundant paths
-
-### 🎯 v1.0 — Production Candidate  
-- OTA updates  
-- Hardware revision  
-- Battery optimization  
-- Reliability testing  
-- Clinical‑grade documentation
+```bash
+pip install platformio==6.2.0
+pio run                      # all three environments
+pio run -e patient_node      # or a single one
+pio run -e patient_node -t upload && pio device monitor
+```
 
 ---
 
