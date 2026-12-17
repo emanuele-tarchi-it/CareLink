@@ -1,0 +1,24 @@
+# CareLink - Wokwi simulation: Patient Node + Nurse Node (two ESP32-S3).
+# Requires Wokwi for VS Code 5.0.0 or newer (multiple boards).
+# Build first:  pio run -e patient_sim -e nurse_sim
+# See docs/simulation.md for what this simulation proves and what it does not.
+#
+# One [[mcu]] section per board in diagram.json. The first section must be the
+# first board in diagram.json ("patient"): the Serial Monitor belongs to it.
+# Each board also gets its own terminal ("Wokwi Terminal: patient" / "nurse").
+#
+# firmware.merged.bin = bootloader + partition table + app (8 MB layout of the
+# Heltec V3), written by tools/merge_firmware.py after each _sim build.
+
+[wokwi]
+version = 1
+
+[[mcu]]
+part = 'patient'
+firmware = '.pio/build/patient_sim/firmware.merged.bin'
+elf = '.pio/build/patient_sim/firmware.elf'
+
+[[mcu]]
+part = 'nurse'
+firmware = '.pio/build/nurse_sim/firmware.merged.bin'
+elf = '.pio/build/nurse_sim/firmware.elf'
