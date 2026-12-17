@@ -1,6 +1,7 @@
 #include "net_sync.h"
 #include "storage_sd.h"
 #include <WiFi.h>
+#include <M5Stack.h>
 
 // ============================================================
 //  Inizializzazione rete (placeholder per v0.5)

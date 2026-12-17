@@ -32,3 +32,9 @@ void updateTelemetry(const carelink_msg_t &msg);
 
 // Lista di tutti i bed_id attivi
 std::vector<String> getAllBedIDs();
+
+// Storico di un letto (nullptr se sconosciuto)
+const TelemetryHistory* getHistoryForBed(const String &bed_id);
+
+// Ultimo messaggio di un letto (nullptr se sconosciuto)
+const carelink_msg_t* getLastMessageForBed(const String &bed_id);
