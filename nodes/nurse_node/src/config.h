@@ -19,8 +19,5 @@ typedef struct {
     char nurse_id[8];            // opzionale, es: "N01"
 } CareLinkConfig;
 
+// Defined once in storage.cpp. Load/save API is declared in storage.h.
 extern CareLinkConfig config;
-
-void loadConfig(CareLinkConfig &cfg);
-void saveConfig(const CareLinkConfig &cfg);
-void resetConfig();
