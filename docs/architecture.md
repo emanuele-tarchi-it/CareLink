@@ -17,8 +17,8 @@ The CareLink ecosystem operates through three coordinated functional nodes:
 
 | Node Type | Hardware Platform | Primary Function |
 | --------- | ----------------- | ---------------- |
-| **Patient Nodes** | ESP8266 (HW-364A) | Continuous vitals acquisition and edge alerting |
-| **Nurse Nodes** | ESP8266 + OLED | Real-time triage, alert validation and relay |
+| **Patient Nodes** | ESP32-S3 (Heltec WiFi Kit 32 V3) | Continuous vitals acquisition and edge alerting |
+| **Nurse Nodes** | ESP32-S3 (Heltec WiFi Kit 32 V3) | Real-time triage, alert validation and relay |
 | **Gateway M5Stack** | ESP32 (M5Stack Core Basic) | Historical analytics, SD logging, cloud sync |
 
 High-level data flow:
@@ -32,16 +32,19 @@ Each layer adds redundancy, context, and clinical intelligence.
 
 ## 🔌 2. Hardware Specification (Patient Node)
 
-The Patient Node is built on the HW-364A ESP8266 board, which includes an integrated SSD1306 OLED. Due to non-standard pinouts, the I2C bus requires manual configuration.
+> Updated for M1a (platform). Until M0 the Patient Node was an ESP8266 HW-364A
+> with the OLED and the sensors on one I2C bus (SDA=GPIO14, SCL=GPIO12).
+
+The Patient Node is built on the Heltec WiFi Kit 32 V3 (ESP32-S3), which includes an integrated SSD1306 OLED. The OLED and the sensors are on two separate I2C buses.
 
 ### 2.1 I2C Bus Mapping
 
-- **SDA** → GPIO 14 (D5)  
-- **SCL** → GPIO 12 (D6)
+- **OLED (bus `Wire`, on-board):** SDA → GPIO 17, SCL → GPIO 18, reset → GPIO 21, powered by Vext (GPIO 36, active low)
+- **Sensors (bus `Wire1`, external):** SDA → GPIO 4, SCL → GPIO 5, powered from 3V3
 
 ### 2.2 Shared Sensor Matrix
 
-Three devices coexist on the same I2C bus using unique hexadecimal addresses:
+Three I2C devices with unique hexadecimal addresses (OLED on its own bus, the two sensors on the second bus):
 
 | Device | I2C Address | Function |
 | ------ | ----------- | -------- |
