@@ -1,4 +1,11 @@
-# M0 hardware test checklist
+# M0 hardware test checklist (ESP8266 HW-364A, historical)
+
+> **Historical.** This checklist is for the M0 baseline on ESP8266 (HW-364A)
+> boards, merged to `main` on 2026-12-17 (merge commit `1a617d3`) without a
+> hardware test. Since M1a the Patient and Nurse nodes run on an ESP32-S3
+> (Heltec WiFi Kit 32 V3) and the HW-364A environments are gone: use
+> [`hardware-test-m1a.md`](./hardware-test-m1a.md). Only section 3 (Gateway)
+> still applies, with firmware version `0.6.0-m1a`.
 
 Goal of M0 on hardware: each board **flashes, boots once, prints its boot log,
 lights its display, and does not reset in a loop**. Nothing else is tested in M0:
