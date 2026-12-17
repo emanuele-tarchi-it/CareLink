@@ -117,9 +117,37 @@ void processPPG() {
 }
 
 // ============================================================
+//  Simulated sensors (build flag CARELINK_SIM_SENSORS)
+// ============================================================
+// Synthetic, deterministic values for simulation (Wokwi) and bench tests
+// without sensors. They are NOT measurements: they follow a fixed sequence
+// that repeats every 84 cycles and depends on nothing but the cycle count.
+// The boot log, every data line and the display say "SIMULATED".
+//
+// OPEN (M1b): the v0.4 packet has no field to mark simulated data, so a
+// receiver cannot tell these packets from real ones. In M1a no peer is
+// configured by default, so nothing is transmitted.
+#ifdef CARELINK_SIM_SENSORS
+static const bool SIMULATED = true;
+static uint32_t sim_cycle = 0;
+
+static void readSimulatedSensors() {
+    uint32_t n = sim_cycle++;
+    current_hr    = 72 + (n % 7);              // 72..78
+    current_spo2  = 97 + (n % 3);              // 97..99
+    current_temp  = 36.6f + 0.1f * (n % 4);    // 36.6..36.9
+}
+#else
+static const bool SIMULATED = false;
+#endif
+
+// ============================================================
 //  Lettura sensori (v0.4)
 // ============================================================
 void readSensors() {
+#ifdef CARELINK_SIM_SENSORS
+    readSimulatedSensors();
+#else
     // Temperatura
     float t = temp_ok ? tempSensor.getTemperature() : 0.0;
     if (t > 30.0 && t < 45.0) {
@@ -135,6 +163,7 @@ void readSensors() {
         current_hr = 0;
         current_spo2 = 0;
     }
+#endif
 
     // Shock index
     if (current_hr > 0 && current_spo2 > 0) {
@@ -218,11 +247,22 @@ void updateOLED() {
     display.setTextSize(1);
     display.setTextColor(SSD1306_WHITE);
 
-    display.setCursor(0, 0);
-    display.printf("Bed %s", config.bed_id);
+    if (SIMULATED) {
+        // Inverted banner on the top line: impossible to miss.
+        display.fillRect(0, 0, 128, 10, SSD1306_WHITE);
+        display.setTextColor(SSD1306_BLACK);
+        display.setCursor(4, 1);
+        display.print("SIMULATED-NOT REAL");
+        display.setTextColor(SSD1306_WHITE);
+        display.setCursor(0, 12);
+        display.printf("Bed %s  HR: %d", config.bed_id, current_hr);
+    } else {
+        display.setCursor(0, 0);
+        display.printf("Bed %s", config.bed_id);
 
-    display.setCursor(0, 12);
-    display.printf("HR: %d", current_hr);
+        display.setCursor(0, 12);
+        display.printf("HR: %d", current_hr);
+    }
 
     display.setCursor(0, 24);
     display.printf("SpO2: %d", current_spo2);
@@ -276,6 +316,10 @@ void setup() {
     Serial.println();
     Serial.println("==== CareLink Patient Node ====");
     Serial.printf("[boot] fw %s (built %s %s)\n", CARELINK_FW_VERSION, __DATE__, __TIME__);
+    if (SIMULATED) {
+        Serial.println("[boot] !!! SIMULATED SENSORS (CARELINK_SIM_SENSORS) !!!");
+        Serial.println("[boot] !!! HR/SpO2/temperature are SYNTHETIC values, NOT measurements !!!");
+    }
     Serial.printf("[boot] board: Heltec WiFi Kit 32 V3 (%s rev %d)\n",
                   ESP.getChipModel(), ESP.getChipRevision());
     Serial.printf("[boot] reset reason: %s\n",
@@ -303,6 +347,11 @@ void setup() {
         display.println("CareLink Patient");
         display.println(CARELINK_FW_VERSION);
         display.println("booting...");
+        if (SIMULATED) {
+            display.println();
+            display.println("SIMULATED SENSORS");
+            display.println("NOT REAL DATA");
+        }
         display.display();
     }
 
@@ -320,6 +369,10 @@ void setup() {
         nurse_peer_ok = setupNursePeer();
     }
 
+#ifdef CARELINK_SIM_SENSORS
+    Serial.println("[init] MAX30205: not initialised (SIMULATED build)");
+    Serial.println("[init] MAX30102: not initialised (SIMULATED build)");
+#else
     // Sensors on the second I2C bus (Wire1): SDA=GPIO4, SCL=GPIO5
     Wire1.begin(SENSOR_SDA_PIN, SENSOR_SCL_PIN);
     Serial.printf("[init] sensor bus Wire1: SDA=GPIO%d SCL=GPIO%d\n",
@@ -335,6 +388,7 @@ void setup() {
         particleSensor.setup(60, 4, 2, 100, 411, 4096);
     }
     Serial.printf("[init] MAX30102 @0x57: %s\n", ppg_ok ? "OK" : "NOT FOUND");
+#endif
 
     Serial.println("[boot] setup complete, entering loop");
 }
@@ -344,6 +398,9 @@ void setup() {
 void loop() {
     readSensors();
     computeAlerts();
+    Serial.printf("[data%s] hr=%u spo2=%u temp=%.1f sSI=%.2f alert=%u\n",
+                  SIMULATED ? " SIMULATED" : "",
+                  current_hr, current_spo2, current_temp, current_shock, current_alert);
     sendTelemetry();
     updateOLED();
     delay(1000);

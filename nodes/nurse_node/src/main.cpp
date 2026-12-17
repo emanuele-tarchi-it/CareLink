@@ -29,6 +29,15 @@ bool gateway_peer_ok = false;
 
 using carelink::okFail;
 
+// CARELINK_SIM_SENSORS marks the simulation build (nurse_sim, Wokwi).
+// The Nurse Node has no sensors: the flag changes no behaviour here, it only
+// labels the build in the boot log and on the display.
+#ifdef CARELINK_SIM_SENSORS
+static const bool SIMULATED = true;
+#else
+static const bool SIMULATED = false;
+#endif
+
 // ============================================================
 //  SOS button: external push button on GPIO2, active LOW,
 //  internal pull-up, software debounce.
@@ -63,8 +72,13 @@ void showMessage(const char *text) {
     Serial.printf("[oled] %s\n", text);
     if (!oled_ok) return;
     display.clearDisplay();
-    display.setTextSize(2);
     display.setTextColor(SSD1306_WHITE);
+    if (SIMULATED) {
+        display.setTextSize(1);
+        display.setCursor(0, 0);
+        display.print("SIMULATION BUILD");
+    }
+    display.setTextSize(2);
     display.setCursor(0, 20);
     display.print(text);
     display.display();
@@ -138,6 +152,9 @@ void setup() {
     Serial.println();
     Serial.println("==== CareLink Nurse Node ====");
     Serial.printf("[boot] fw %s (built %s %s)\n", CARELINK_FW_VERSION, __DATE__, __TIME__);
+    if (SIMULATED) {
+        Serial.println("[boot] SIMULATION BUILD (CARELINK_SIM_SENSORS): this node has no sensors, behaviour unchanged");
+    }
     Serial.printf("[boot] board: Heltec WiFi Kit 32 V3 (%s rev %d)\n",
                   ESP.getChipModel(), ESP.getChipRevision());
     Serial.printf("[boot] reset reason: %s\n",
