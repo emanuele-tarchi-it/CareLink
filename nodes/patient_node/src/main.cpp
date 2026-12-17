@@ -3,8 +3,9 @@
 #include <espnow.h>
 #include <Wire.h>
 
-#include <SparkFun_MAX30205.h>      // Temperatura
-#include "algorithm.h"              // Algoritmo Maxim
+#include <Protocentral_MAX30205.h> // MAX30205 temperature driver (lib_deps)
+#include <MAX30105.h>               // MAX30102 driver (SparkFun MAX3010x, lib_deps)
+#include <spo2_algorithm.h>         // Maxim HR/SpO2 algorithm (SparkFun MAX3010x)
 #include "carelink_protocol.h"      // Protocollo v0.4
 
 #include "config.h"
@@ -21,9 +22,14 @@ Adafruit_SSD1306 display(128, 64, &Wire);
 // ============================================================
 //  Sensori
 // ============================================================
-MAX30205 tempSensor;
+MAX30205 tempSensor;      // I2C 0x48
+MAX30105 particleSensor;  // MAX30102, I2C 0x57
 
-#define BUFFER_SIZE 100
+bool temp_ok = false;     // set in setup() only if the device answers
+bool ppg_ok = false;
+bool oled_ok = false;     // display buffer is allocated only if begin() ran
+
+// BUFFER_SIZE (100 samples, 4 s at 25 Hz) comes from spo2_algorithm.h
 uint32_t irBuffer[BUFFER_SIZE];
 uint32_t redBuffer[BUFFER_SIZE];
 
@@ -45,13 +51,13 @@ uint8_t current_alert = ALERT_NORM;
 // ACK
 volatile bool ack_received = false;
 
-// Config
-CareLinkConfig config;
+// Config: `config` is defined in storage.cpp
 
 // ============================================================
 //  CALLBACK ESP-NOW (ACK)
 // ============================================================
-void onDataRecv(const uint8_t *mac, const uint8_t *incomingData, int len) {
+// ESP8266 espnow.h callback signature: (uint8_t *mac, uint8_t *data, uint8_t len)
+void onDataRecv(uint8_t *mac, uint8_t *incomingData, uint8_t len) {
     if (len == sizeof(carelink_ack_t)) {
         carelink_ack_t ack;
         memcpy(&ack, incomingData, sizeof(ack));
@@ -64,12 +70,23 @@ void onDataRecv(const uint8_t *mac, const uint8_t *incomingData, int len) {
 // ============================================================
 //  Lettura PPG
 // ============================================================
-void readPPG() {
+// Returns false if the sensor stops delivering samples (no busy-wait forever:
+// an endless loop here would trip the ESP8266 watchdog and reset-loop).
+bool readPPG() {
     for (int i = 0; i < BUFFER_SIZE; i++) {
-        while (!maxim_max30102_read_fifo(&redBuffer[i], &irBuffer[i])) {
-            // attesa campione valido
+        unsigned long start = millis();
+        while (particleSensor.available() == 0) {
+            particleSensor.check();
+            if (millis() - start > 500) {
+                return false;
+            }
+            yield();
         }
+        redBuffer[i] = particleSensor.getRed();
+        irBuffer[i] = particleSensor.getIR();
+        particleSensor.nextSample();
     }
+    return true;
 }
 
 void processPPG() {
@@ -94,7 +111,7 @@ void processPPG() {
 // ============================================================
 void readSensors() {
     // Temperatura
-    float t = tempSensor.readTemperature();
+    float t = temp_ok ? tempSensor.getTemperature() : 0.0;
     if (t > 30.0 && t < 45.0) {
         current_temp = t;
     } else {
@@ -102,8 +119,12 @@ void readSensors() {
     }
 
     // PPG
-    readPPG();
-    processPPG();
+    if (ppg_ok && readPPG()) {
+        processPPG();
+    } else {
+        current_hr = 0;
+        current_spo2 = 0;
+    }
 
     // Shock index
     if (current_hr > 0 && current_spo2 > 0) {
@@ -138,7 +159,9 @@ void computeAlerts() {
 void sendTelemetry() {
     carelink_msg_t msg;
 
-    strcpy(msg.bed_id, config.bed_id);
+    // bed_id in the packet is 4 bytes: copy bounded and always terminate.
+    strncpy(msg.bed_id, config.bed_id, sizeof(msg.bed_id) - 1);
+    msg.bed_id[sizeof(msg.bed_id) - 1] = '\0';
     msg.timestamp = millis();
     msg.bpm = current_hr;
     msg.spo2 = current_spo2;
@@ -164,6 +187,7 @@ void sendTelemetry() {
                 Serial.println("ACK received");
                 return;
             }
+            yield();
         }
 
         Serial.println("No ACK, retrying...");
@@ -176,6 +200,7 @@ void sendTelemetry() {
 //  OLED
 // ============================================================
 void updateOLED() {
+    if (!oled_ok) return;
     display.clearDisplay();
     display.setTextSize(1);
     display.setTextColor(SSD1306_WHITE);
@@ -199,33 +224,69 @@ void updateOLED() {
 }
 
 // ============================================================
+//  Boot helpers
+// ============================================================
+static bool i2cProbe(uint8_t addr) {
+    Wire.beginTransmission(addr);
+    return Wire.endTransmission() == 0;
+}
+
+static const char *okFail(bool ok) { return ok ? "OK" : "FAIL"; }
+
+// ============================================================
 //  SETUP
 // ============================================================
 void setup() {
     Serial.begin(115200);
-    Wire.begin();
+    delay(50);
+    Serial.println();
+    Serial.println("==== CareLink Patient Node ====");
+    Serial.printf("[boot] fw %s (built %s %s)\n", CARELINK_FW_VERSION, __DATE__, __TIME__);
+    Serial.printf("[boot] reset reason: %s\n", ESP.getResetReason().c_str());
+    Serial.printf("[boot] STA MAC: %s\n", WiFi.macAddress().c_str());
 
-    display.begin(SSD1306_SWITCHCAPVCC, 0x3C);
-    display.clearDisplay();
-    display.display();
+    // HW-364A on-board OLED bus: SDA=GPIO14, SCL=GPIO12 (shared with sensors)
+    Wire.begin(I2C_SDA_PIN, I2C_SCL_PIN);
+    Serial.printf("[init] I2C SDA=GPIO%d SCL=GPIO%d\n", I2C_SDA_PIN, I2C_SCL_PIN);
 
-    loadConfig(config);
+    oled_ok = i2cProbe(OLED_I2C_ADDR) &&
+                   display.begin(SSD1306_SWITCHCAPVCC, OLED_I2C_ADDR);
+    Serial.printf("[init] OLED SSD1306 @0x%02X: %s\n", OLED_I2C_ADDR, okFail(oled_ok));
+    if (oled_ok) {
+        display.clearDisplay();
+        display.setTextSize(1);
+        display.setTextColor(SSD1306_WHITE);
+        display.setCursor(0, 0);
+        display.println("CareLink Patient");
+        display.println(CARELINK_FW_VERSION);
+        display.println("booting...");
+        display.display();
+    }
+
+    loadConfig();
+    Serial.printf("[init] config: bed_id=%s nurse_mac=%s paired=%d\n",
+                  config.bed_id, config.nurse_mac, config.paired);
 
     WiFi.mode(WIFI_STA);
-    if (esp_now_init() != 0) {
-        Serial.println("ESP-NOW init failed");
-    }
-    esp_now_register_recv_cb(onDataRecv);
-
-    if (!tempSensor.begin()) {
-        Serial.println("MAX30205 not detected!");
+    bool espnow_ok = (esp_now_init() == 0);
+    Serial.printf("[init] ESP-NOW: %s\n", okFail(espnow_ok));
+    if (espnow_ok) {
+        esp_now_register_recv_cb(onDataRecv);
     }
 
-    if (!maxim_max30102_init()) {
-        Serial.println("MAXREFDES117 not detected!");
+    temp_ok = tempSensor.begin();
+    Serial.printf("[init] MAX30205 @0x48: %s\n", temp_ok ? "OK" : "NOT FOUND");
+
+    ppg_ok = particleSensor.begin(Wire, I2C_SPEED_FAST);
+    if (ppg_ok) {
+        // SparkFun example settings: 100 Hz / average 4 = 25 Hz, matching
+        // the 25 Hz the Maxim algorithm expects.
+        particleSensor.setup(60, 4, 2, 100, 411, 4096);
     }
+    Serial.printf("[init] MAX30102 @0x57: %s\n", ppg_ok ? "OK" : "NOT FOUND");
+
+    Serial.println("[boot] setup complete, entering loop");
 }
-
 // ============================================================
 //  LOOP
 // ============================================================
