@@ -35,3 +35,8 @@ Thumbs.db
 *.log
 *.tmp
 *.temp
+
+# CareLink runtime logs (telemetry CSV written by the Gateway). Never commit:
+# they may contain measurements and are runtime data, not source.
+nodes/*/data/*.csv
+data/*.csv
