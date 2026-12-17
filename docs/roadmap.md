@@ -1,104 +1,47 @@
-# 🗺️ CareLink Roadmap — v0.5
-A structured, incremental roadmap guiding CareLink from prototype to production‑ready clinical IoT system.
+# 🗺️ CareLink Roadmap
 
----
+> CareLink is an experimental prototype, not a medical device. No real patient
+> data, no clinical claims. See the disclaimer in the README.
 
-## ✅ v0.2 — Clinical Intelligence (COMPLETED)
-Foundational clinical logic and sensor integration.
+## Where we are
 
-- MAX30102 integration  
-- MAX30205 integration  
-- SpO₂, HR, Temperature acquisition  
-- Shock Index (sSI) calculation  
-- Infection Alert logic  
-- Clinical OLED display  
-- Serial telemetry output  
+The v0.2–v0.4 releases described features (secure pairing, Patient → Nurse →
+Gateway telemetry, a stable system) that the code did not actually implement or
+that did not build. The review in [`review-v0.4.md`](./review-v0.4.md) lists the
+gaps. The project restarts from the foundations, one milestone at a time.
 
----
+Rules for every milestone:
 
-## ✅ v0.3 — Configuration & Pairing (COMPLETED)
-Secure bedside identity and nurse‑first association.
+- one branch and one pull request per milestone;
+- CI green on all three PlatformIO environments;
+- no merge without the maintainer's explicit approval;
+- the README and this roadmap state what actually works, nothing more.
 
-- Captive Portal for initial setup (legacy)  
-- EEPROM persistent configuration  
-- Bed ID assignment  
-- Nurse MAC assignment  
-- Secure ESP‑NOW pairing handshake  
-- OLED pairing feedback  
-- Gateway pairing event logging  
-- Documentation updates  
+## Milestones
 
----
+| Milestone | Goal | Status |
+| --------- | ---- | ------ |
+| **M0** | It builds and it boots: all three environments compile locally and in CI, clear boot logs, real sensor drivers, honest docs | 🚧 in progress (awaiting hardware test and review) |
+| **M1** | Reliable link: new (non backward-compatible) ESP-NOW protocol with node identity/roles, sequence numbers, ACK and retries; Patient → Nurse → Gateway chain | ⏳ planned |
+| **M2** | Sensors and clinical logic: validated sensor readings; sSI kept only as an experimental informational index (no `SHOCK` alarm); infection rule 38.0 °C with HR > 100; desaturation as a separate alarm; persistence and hysteresis | ⏳ planned |
+| **M3** | Security: authentication of ESP-NOW traffic, preferably at payload level | ⏳ planned |
+| **M4** | Gateway: dashboard and SD logging reworked on top of M1–M3 | ⏳ planned |
+| **M5** | MQTT to a local Mosquitto broker (cloud later) | ⏳ planned |
+| **M6** | Escalation (nurse-first) | ⏳ planned |
+| **M7** | Captive portal for setup | ⏳ planned |
 
-## ✅ v0.4 — Clinical Telemetry (COMPLETED)
-Full telemetry pipeline from Patient → Nurse → Gateway.
+## M0 checklist
 
-- Unified `carelink_protocol v0.4`  
-- Shock Index + Infection logic revision  
-- Patient Node → vitals + alerts  
-- Nurse Node → SOS (relay removed)  
-- Gateway → SD logging, graphing, dashboard  
-- ESP‑NOW as primary transport  
-- SD‑based pending queue  
-- Network sync stub (v0.5‑ready)  
-- Project structure cleanup  
-- Unified `platformio.ini`  
+- [x] `platformio.ini`: per-environment sources, HW-364A board definition, pinned platforms and libraries
+- [x] Build blockers fixed (headers, duplicate config, signatures, Nurse identity placeholder, Gateway declarations/includes)
+- [x] MAX30102 / MAX30205 through maintained libraries (no fake readings, no simulation mode)
+- [x] GitHub Actions CI building `patient_node`, `nurse_node`, `gateway_m5stack`
+- [x] Runtime CSV logs ignored by git
+- [x] Boot logs on every node
+- [ ] Hardware test on the maintainer's boards ([`hardware-test-m0.md`](./hardware-test-m0.md))
+- [ ] Review and approval
 
----
+## Later (unscheduled)
 
-## 🔜 v0.5 — Escalation, Cloud Sync & Setup
-Human‑centered escalation model with supervisory layer + modern configuration workflow.
-
-### **Escalation Layer**
-- Doctor Node role  
-- Escalation logic (Nurse → Doctor)  
-- Multi‑node alert routing  
-- Prioritization of critical events  
-
-### **Cloud & Sync**
-- MQTT publishing (stable)  
-- Gateway → cloud sync with ACK  
-- Offline‑first buffering (pending.csv v0.5)  
-- Cloud dashboard (basic JSON feed)  
-
-### **Setup & UX**
-- Captive Portal v2 (AP mode)  
-- WiFi + MQTT credentials setup  
-- Auto‑pairing Patient/Nurse/Gateway  
-- Configurable bed_id, nurse_id, gateway_mac  
-- Reset workflow + confirmation page  
-
-### **Gateway Enhancements**
-- Dashboard v2 (web-based)  
-- Real‑time vitals stream  
-- Alert history viewer  
-
----
-
-## 🔭 v0.6 — Mesh Networking
-Resilient, ward‑wide communication backbone.
-
-- LoRa mesh backbone  
-- Multi‑hop routing  
-- Redundant paths  
-- Ward‑wide coverage  
-- Offline‑first behavior  
-- Automatic node discovery  
-
----
-
-## 🎯 v1.0 — Production Candidate
-Toward a clinically viable prototype.
-
-- OTA updates (ESP32 + ESP8266)  
-- Enclosure + hardware revision  
-- Battery optimization  
-- Clinical trial preparation  
-- Documentation + safety review  
-- Reliability testing (24h, 72h, 7‑day burn‑in)  
-
----
-
-## 🌟 Current Status
-**CareLink v0.4 is complete.**  
-The system is now stable, modular, and ready for the v0.5 expansion phase.
+Ideas from earlier versions that are not planned yet: Doctor Node, LoRa mesh,
+OTA updates, battery optimisation, enclosure, long-run reliability testing.

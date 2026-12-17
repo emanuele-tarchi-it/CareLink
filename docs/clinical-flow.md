@@ -1,4 +1,10 @@
 # 🩺 CareLink Clinical Flow — v0.4
+
+> ⚠️ **Design document, not current behaviour.** This describes the v0.4 target
+> design. Much of it is not implemented (see [`review-v0.4.md`](./review-v0.4.md)
+> and [`roadmap.md`](./roadmap.md)). CareLink is an experimental prototype, not a
+> medical device.
+
 ### *Human‑centered escalation model for safe and realistic ward workflows.*
 
 CareLink follows a clinical flow inspired by real hospital practice.  

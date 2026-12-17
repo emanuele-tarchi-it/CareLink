@@ -6,8 +6,5 @@ struct CareLinkConfig {
     bool paired;         // pairing status (v0.5)
 };
 
+// Defined once in storage.cpp.
 extern CareLinkConfig config;
-
-void loadConfig();
-void saveConfig();
-void resetConfig();

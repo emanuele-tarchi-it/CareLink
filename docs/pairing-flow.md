@@ -1,4 +1,10 @@
 # 🔗 CareLink Pairing Flow — v0.4
+
+> ⚠️ **Design document, not current behaviour.** This describes the v0.4 target
+> design. Much of it is not implemented (see [`review-v0.4.md`](./review-v0.4.md)
+> and [`roadmap.md`](./roadmap.md)). CareLink is an experimental prototype, not a
+> medical device.
+
 ### *Secure, nurse‑first bedside pairing between Patient Node and Nurse Node*
 
 CareLink v0.4 refines the pairing mechanism to ensure safe, explicit, and nurse‑validated assignment of each Patient Node to a specific Nurse Node and bed identity.

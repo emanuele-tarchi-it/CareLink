@@ -1,6 +1,6 @@
 #include <Arduino.h>
 #include <EEPROM.h>
-#include "config.h"
+#include "storage.h"
 
 // Indirizzo EEPROM (ESP8266)
 #define EEPROM_SIZE 256
@@ -15,8 +15,12 @@ void loadConfig(CareLinkConfig &cfg) {
     EEPROM.begin(EEPROM_SIZE);
     EEPROM.get(CONFIG_ADDR, cfg);
 
-    // Se EEPROM vuota o non inizializzata → valori di default
-    if (cfg.gateway_mac[0] == '\0') {
+    // Empty (0xFF after flash erase) or uninitialised EEPROM -> defaults.
+    // Strings must be NUL-terminated inside their fields.
+    bool mac_ok = memchr(cfg.gateway_mac, '\0', sizeof(cfg.gateway_mac)) != nullptr
+                  && cfg.gateway_mac[0] != '\0';
+    bool id_ok = memchr(cfg.nurse_id, '\0', sizeof(cfg.nurse_id)) != nullptr;
+    if (!mac_ok || !id_ok) {
         strcpy(cfg.gateway_mac, "AA:BB:CC:DD:EE:FF");
         cfg.use_serial_gateway = false;
         strcpy(cfg.nurse_id, "N01");

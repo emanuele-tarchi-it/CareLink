@@ -23,7 +23,7 @@ void onDataRecv(const uint8_t *mac, const uint8_t *incomingData, int len) {
     // (Dashboard e grafico si aggiornano da soli tramite main.cpp)
 }
 
-void initESPNow() {
+bool initESPNow() {
     WiFi.mode(WIFI_STA);
     WiFi.disconnect();
 
@@ -33,7 +33,7 @@ void initESPNow() {
         M5.Lcd.setTextColor(RED);
         M5.Lcd.print("ESP-NOW init failed");
         M5.Lcd.setTextColor(WHITE);
-        return;
+        return false;
     }
 
     esp_now_register_recv_cb(onDataRecv);
@@ -43,4 +43,5 @@ void initESPNow() {
     M5.Lcd.setTextColor(GREEN);
     M5.Lcd.print("ESP-NOW OK");
     M5.Lcd.setTextColor(WHITE);
+    return true;
 }
