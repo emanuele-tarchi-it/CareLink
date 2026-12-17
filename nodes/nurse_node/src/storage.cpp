@@ -1,49 +1,81 @@
 #include <Arduino.h>
-#include <EEPROM.h>
+#include <Preferences.h>
 #include "storage.h"
+#include "carelink_config_util.h"
 
-// Indirizzo EEPROM (ESP8266)
-#define EEPROM_SIZE 256
-#define CONFIG_ADDR 0
+// NVS record: magic + layout version + payload size + payload.
+// Bump CONFIG_VERSION whenever CareLinkConfig changes layout: an old record
+// is then rejected and the declared defaults are used instead.
+static const char *NVS_NAMESPACE = "carelink";
+static const char *NVS_KEY = "cfg";
+static const uint32_t CONFIG_MAGIC = 0x434C4E43;   // "CLNC": CareLink Nurse Config
+static const uint16_t CONFIG_VERSION = 1;
+
+struct __attribute__((packed)) ConfigRecord {
+    uint32_t magic;
+    uint16_t version;
+    uint16_t size;
+    CareLinkConfig cfg;
+};
 
 CareLinkConfig config;
 
-// ============================================================
-//  Carica configurazione
-// ============================================================
-void loadConfig(CareLinkConfig &cfg) {
-    EEPROM.begin(EEPROM_SIZE);
-    EEPROM.get(CONFIG_ADDR, cfg);
+static void setDefaults(CareLinkConfig &c) {
+    memset(&c, 0, sizeof(c));
+    c.gateway_mac[0] = '\0';
+    c.use_serial_gateway = false;
+    strncpy(c.nurse_id, CARELINK_DEFAULT_NURSE_ID, sizeof(c.nurse_id) - 1);
+}
 
-    // Empty (0xFF after flash erase) or uninitialised EEPROM -> defaults.
-    // Strings must be NUL-terminated inside their fields.
-    bool mac_ok = memchr(cfg.gateway_mac, '\0', sizeof(cfg.gateway_mac)) != nullptr
-                  && cfg.gateway_mac[0] != '\0';
-    bool id_ok = memchr(cfg.nurse_id, '\0', sizeof(cfg.nurse_id)) != nullptr;
-    if (!mac_ok || !id_ok) {
-        strcpy(cfg.gateway_mac, "AA:BB:CC:DD:EE:FF");
-        cfg.use_serial_gateway = false;
-        strcpy(cfg.nurse_id, "N01");
-        saveConfig(cfg);
+static bool payloadValid(const CareLinkConfig &c) {
+    return carelink::cfgMacOk(c.gateway_mac, sizeof(c.gateway_mac), /*allowEmpty=*/true)
+        && carelink::cfgStringOk(c.nurse_id, sizeof(c.nurse_id), /*allowEmpty=*/false)
+        && strlen(c.nurse_id) < 4;   // sent in the 4-byte bed_id packet field
+}
+
+const char *loadConfig(CareLinkConfig &cfg) {
+    setDefaults(cfg);
+
+    Preferences prefs;
+    if (!prefs.begin(NVS_NAMESPACE, /*readOnly=*/true)) {
+        return "defaults (no NVS namespace: never configured)";
     }
+    ConfigRecord rec;
+    size_t stored = prefs.getBytesLength(NVS_KEY);
+    size_t got = (stored == sizeof(rec)) ? prefs.getBytes(NVS_KEY, &rec, sizeof(rec)) : 0;
+    prefs.end();
+
+    if (stored == 0)                    return "defaults (no config record)";
+    if (got != sizeof(rec))             return "defaults (record size mismatch)";
+    if (rec.magic != CONFIG_MAGIC)      return "defaults (bad magic)";
+    if (rec.version != CONFIG_VERSION)  return "defaults (unsupported version)";
+    if (rec.size != sizeof(CareLinkConfig)) return "defaults (payload size mismatch)";
+    if (!payloadValid(rec.cfg))         return "defaults (invalid fields)";
+
+    cfg = rec.cfg;
+    return "NVS v1";
 }
 
-// ============================================================
-//  Salva configurazione
-// ============================================================
-void saveConfig(const CareLinkConfig &cfg) {
-    EEPROM.put(CONFIG_ADDR, cfg);
-    EEPROM.commit();
+bool saveConfig(const CareLinkConfig &cfg) {
+    if (!payloadValid(cfg)) return false;   // never persist garbage
+    ConfigRecord rec;
+    rec.magic = CONFIG_MAGIC;
+    rec.version = CONFIG_VERSION;
+    rec.size = sizeof(CareLinkConfig);
+    rec.cfg = cfg;
+
+    Preferences prefs;
+    if (!prefs.begin(NVS_NAMESPACE, /*readOnly=*/false)) return false;
+    bool ok = prefs.putBytes(NVS_KEY, &rec, sizeof(rec)) == sizeof(rec);
+    prefs.end();
+    return ok;
 }
 
-// ============================================================
-//  Reset configurazione
-// ============================================================
-void resetConfig() {
-    CareLinkConfig empty = {};
-    strcpy(empty.gateway_mac, "AA:BB:CC:DD:EE:FF");
-    empty.use_serial_gateway = false;
-    strcpy(empty.nurse_id, "N01");
-
-    saveConfig(empty);
+bool resetConfig() {
+    Preferences prefs;
+    if (!prefs.begin(NVS_NAMESPACE, /*readOnly=*/false)) return false;
+    bool ok = prefs.remove(NVS_KEY) || !prefs.isKey(NVS_KEY);
+    prefs.end();
+    setDefaults(config);
+    return ok;
 }

@@ -14,7 +14,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        env: [patient_node, nurse_node, gateway_m5stack]
+        env: [patient_node, nurse_node, gateway_m5stack, patient_sim, nurse_sim]
     steps:
       - uses: actions/checkout@v4
 
@@ -35,3 +35,29 @@ jobs:
 
       - name: Build
         run: pio run -e ${{ matrix.env }}
+
+      - name: Check merged Wokwi image
+        if: endsWith(matrix.env, '_sim')
+        run: test -s .pio/build/${{ matrix.env }}/firmware.merged.bin
+
+  wokwi-lint:
+    # Static validation of diagram.json (part types, pin names). Needs no
+    # Wokwi token: `--offline` uses the board definitions bundled in the
+    # pinned wokwi-cli release. It does NOT run the simulation.
+    name: wokwi-cli lint
+    runs-on: ubuntu-24.04
+    env:
+      WOKWI_CLI_VERSION: v0.29.1
+      WOKWI_CLI_SHA256: 3c9d6da007d008a3822ab468318037285440055132c59fd659d7306e40f14258
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install wokwi-cli (pinned, checksum verified)
+        run: |
+          curl -fsSL -o wokwi-cli \
+            "https://github.com/wokwi/wokwi-cli/releases/download/${WOKWI_CLI_VERSION}/wokwi-cli-linuxstatic-x64"
+          echo "${WOKWI_CLI_SHA256}  wokwi-cli" | sha256sum -c -
+          chmod +x wokwi-cli
+
+      - name: Lint diagram.json
+        run: ./wokwi-cli lint --offline --warnings-as-errors .

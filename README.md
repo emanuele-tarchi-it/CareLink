@@ -18,8 +18,8 @@
 # 🏥 **CareLink**  
 ### *Born in the ward. Built for the ward.*
 
-![Status](https://img.shields.io/badge/Status-prototype%20%E2%80%94%20M0%20in%20progress-lightgrey)
-![Platform](https://img.shields.io/badge/Platform-ESP8266--ESP32-orange)
+![Status](https://img.shields.io/badge/Status-prototype%20%E2%80%94%20M1a%20in%20review-lightgrey)
+![Platform](https://img.shields.io/badge/Platform-ESP32--S3%20%2B%20ESP32-orange)
 ![Framework](https://img.shields.io/badge/Framework-Arduino/PlatformIO-blue)
 ![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)
 
@@ -61,42 +61,70 @@ An internal review of v0.4 ([`docs/review-v0.4.md`](./docs/review-v0.4.md)) foun
 that the documentation was ahead of the code. CareLink is now being rebuilt from
 the foundations, one milestone at a time (see [`docs/roadmap.md`](./docs/roadmap.md)).
 
-**Current milestone: M0 — "it builds and it boots".**
+**Current milestone: M1a — platform migration (in review).**
+M0 (the ESP8266 baseline that builds in CI) was merged on 2026-12-17.
 
-What is true today:
+Development is **virtual-first**: there is no hardware at the moment. The
+Patient and Nurse nodes are checked by builds and by a Wokwi simulation.
 
-- The three PlatformIO environments (`patient_node`, `nurse_node`,
-  `gateway_m5stack`) build, locally and in CI.
-- Each node prints a boot log on Serial (node name, firmware version,
-  result of each init step).
-- The Patient Node uses real, maintained drivers for MAX30102 and MAX30205.
-  There is no simulated sensor mode.
+What is true on this branch:
+
+- Patient and Nurse nodes run on an **ESP32-S3** (Heltec WiFi Kit 32 V3). The
+  Gateway is unchanged (M5Stack Core, ESP32). All three use the same pinned
+  platform, espressif32 6.9.0.
+- Five PlatformIO environments build, locally and in CI: `patient_node`,
+  `nurse_node`, `gateway_m5stack`, and the simulation builds `patient_sim`,
+  `nurse_sim`.
+- Each node prints a boot log on Serial (node name, firmware version, reset
+  reason, MAC, result of each init step).
+- `patient_node` uses real drivers for MAX30102 and MAX30205.
+  `patient_sim` replaces them with **synthetic values**, labelled
+  `SIMULATED` in the boot log, on every data line and on the display.
+- Node configuration lives in NVS with a magic number and a version. When it is
+  missing or invalid, the node uses declared defaults: no Nurse/Gateway
+  address configured, so it transmits nothing.
+- `diagram.json` and `wokwi.toml` simulate Patient + Nurse in Wokwi for VS Code
+  5.0.0 or newer ([`docs/simulation.md`](./docs/simulation.md)). CI checks the
+  diagram with `wokwi-cli lint`.
 
 What is **not** true yet:
 
-- The Patient → Nurse → Gateway chain is **not implemented**: the Nurse Node
-  does not relay Patient telemetry, and nodes are not paired at runtime.
-- ESP-NOW traffic is **not encrypted or authenticated**.
-- Link reliability (ACK, retries, sequence numbers) is not designed yet.
+- **Nothing has run on hardware**, in M0 or M1a. The two-board simulation is
+  checked only by hand, in VS Code. It was not run as part of this work.
+- The Patient → Nurse → Gateway chain is **not implemented**. The Nurse Node
+  does not relay Patient telemetry, nodes are not paired, and there is no way
+  yet to configure peer addresses (M1b, M7).
+- The ESP-NOW packet is still the v0.4 format, with its known defects (M1b).
+- ESP-NOW traffic is **not encrypted or authenticated** (M3).
 - Clinical logic is not reviewed: the "shock index" (HR/SpO₂) and its
-  `SHOCK` alert are known to be wrong and are scheduled for removal/rework in M2.
-- Nothing has been tested on hardware as part of M0 yet.
+  `SHOCK` alert are known to be wrong and are scheduled for rework in M2.
 
 ### Hardware
 
 | Node | Board | Notes |
 | ---- | ----- | ----- |
-| Patient | HW-364A (ESP8266 ESP-12F + SSD1306 0.96" OLED) | I2C SDA=GPIO14, SCL=GPIO12; OLED 0x3C, MAX30102 0x57, MAX30205 0x48 |
-| Nurse | HW-364A (ESP8266 ESP-12F + SSD1306 0.96" OLED) | SOS button on GPIO0 (FLASH) |
-| Gateway | M5Stack Core (ESP32) | LCD, SD card, 3 buttons |
+| Patient | Heltec WiFi Kit 32 V3 (ESP32-S3, 8 MB flash, SSD1306 0.96" OLED) | OLED on GPIO17/18 (RST 21, Vext 36); MAX30102 0x57 and MAX30205 0x48 on the second I2C bus, SDA=GPIO4, SCL=GPIO5, powered from 3V3 |
+| Nurse | Heltec WiFi Kit 32 V3 | External SOS button on GPIO2 to GND (not the PRG button) |
+| Gateway | M5Stack Core (ESP32) | LCD, SD card, 3 buttons. Unchanged |
+
+The previous HW-364A (ESP8266) boards are no longer supported. Their code is in
+the git history (`main` at `1a617d3`). Hardware checklist for the new kit:
+[`docs/hardware-test-m1a.md`](./docs/hardware-test-m1a.md).
 
 ### Build
 
 ```bash
 pip install platformio==6.2.0
-pio run                      # all three environments
+pio run                      # all five environments
 pio run -e patient_node      # or a single one
 pio run -e patient_node -t upload && pio device monitor
+```
+
+### Simulate (Wokwi for VS Code ≥ 5.0.0)
+
+```bash
+pio run -e patient_sim -e nurse_sim
+# then in VS Code: F1 → "Wokwi: Start Simulator"
 ```
 
 ---

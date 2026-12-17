@@ -1,0 +1,59 @@
+{
+  "version": 1,
+  "author": "CareLink (experimental prototype, not a medical device)",
+  "editor": "wokwi",
+  "parts": [
+    {
+      "type": "board-esp32-s3-devkitc-1",
+      "id": "patient",
+      "top": 0,
+      "left": 0,
+      "attrs": { "flashSize": "8" }
+    },
+    {
+      "type": "board-ssd1306",
+      "id": "patient_oled",
+      "top": -120,
+      "left": 0,
+      "attrs": { "i2cAddress": "0x3c" }
+    },
+    {
+      "type": "board-esp32-s3-devkitc-1",
+      "id": "nurse",
+      "top": 0,
+      "left": 360,
+      "attrs": { "flashSize": "8" }
+    },
+    {
+      "type": "board-ssd1306",
+      "id": "nurse_oled",
+      "top": -120,
+      "left": 360,
+      "attrs": { "i2cAddress": "0x3c" }
+    },
+    {
+      "type": "wokwi-pushbutton",
+      "id": "sos_btn",
+      "top": 260,
+      "left": 360,
+      "attrs": { "color": "red", "label": "SOS (GPIO2)" }
+    }
+  ],
+  "connections": [
+    [ "patient:TX", "$serialMonitor:RX", "", [] ],
+    [ "patient:RX", "$serialMonitor:TX", "", [] ],
+
+    [ "patient_oled:SDA", "patient:17", "green", [] ],
+    [ "patient_oled:SCL", "patient:18", "blue", [] ],
+    [ "patient_oled:VCC", "patient:3V3.1", "red", [] ],
+    [ "patient_oled:GND", "patient:GND.1", "black", [] ],
+
+    [ "nurse_oled:SDA", "nurse:17", "green", [] ],
+    [ "nurse_oled:SCL", "nurse:18", "blue", [] ],
+    [ "nurse_oled:VCC", "nurse:3V3.1", "red", [] ],
+    [ "nurse_oled:GND", "nurse:GND.1", "black", [] ],
+
+    [ "sos_btn:1.l", "nurse:2", "orange", [] ],
+    [ "sos_btn:2.l", "nurse:GND.2", "black", [] ]
+  ]
+}

@@ -4,6 +4,12 @@
 > design. Much of it is not implemented (see [`review-v0.4.md`](./review-v0.4.md)
 > and [`roadmap.md`](./roadmap.md)). CareLink is an experimental prototype, not a
 > medical device.
+>
+> **Current implementation (M1a):** the config is stored in **NVS**
+> (Preferences, namespace `carelink`, key `cfg`) as one record with a magic
+> number and a layout version, not in EEPROM. A missing or invalid record gives
+> the declared defaults (see `nodes/*/src/config.h`). There is no captive
+> portal and no reset button yet.
 
 CareLink v0.4 introduces a unified and persistent configuration system for each Patient Node.  
 Configuration is performed through a captive portal on first boot or after a factory reset.
