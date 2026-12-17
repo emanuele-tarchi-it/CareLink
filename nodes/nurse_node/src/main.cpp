@@ -105,7 +105,12 @@ const char *sendSOS() {
 }
 
 // Parse the configured Gateway MAC and register it as an ESP-NOW peer.
+// The MAC string was already validated by loadConfig().
 static bool setupGatewayPeer() {
+    if (config.gateway_mac[0] == '\0') {
+        Serial.println("[init] gateway peer: NOT CONFIGURED, SOS will not be sent");
+        return false;
+    }
     int n = sscanf(config.gateway_mac, "%hhx:%hhx:%hhx:%hhx:%hhx:%hhx",
                    &gatewayMac[0], &gatewayMac[1], &gatewayMac[2],
                    &gatewayMac[3], &gatewayMac[4], &gatewayMac[5]);
@@ -169,9 +174,11 @@ void setup() {
     }
 
     // Config
-    loadConfig(config);
-    Serial.printf("[init] config: nurse_id=%s gateway_mac=%s use_serial_gateway=%d\n",
-                  config.nurse_id, config.gateway_mac, config.use_serial_gateway);
+    const char *cfgSource = loadConfig(config);
+    Serial.printf("[init] config (%s): nurse_id=%s gateway_mac=%s use_serial_gateway=%d\n",
+                  cfgSource, config.nurse_id,
+                  config.gateway_mac[0] ? config.gateway_mac : "(not configured)",
+                  config.use_serial_gateway);
 
     // WiFi + ESP-NOW
     WiFi.mode(WIFI_STA);

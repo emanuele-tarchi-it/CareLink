@@ -243,7 +243,12 @@ using carelink::okFail;
 
 // Parse the configured Nurse MAC and register it as an ESP-NOW peer.
 // Returns false (and sends nothing later) if the MAC is missing or invalid.
+// The MAC string was already validated by loadConfig().
 static bool setupNursePeer() {
+    if (config.nurse_mac[0] == '\0') {
+        Serial.println("[init] nurse peer: NOT CONFIGURED, telemetry will not be sent");
+        return false;
+    }
     int n = sscanf(config.nurse_mac, "%hhx:%hhx:%hhx:%hhx:%hhx:%hhx",
                    &nurseMac[0], &nurseMac[1], &nurseMac[2],
                    &nurseMac[3], &nurseMac[4], &nurseMac[5]);
@@ -301,9 +306,11 @@ void setup() {
         display.display();
     }
 
-    loadConfig();
-    Serial.printf("[init] config: bed_id=%s nurse_mac=%s paired=%d\n",
-                  config.bed_id, config.nurse_mac, config.paired);
+    const char *cfgSource = loadConfig();
+    Serial.printf("[init] config (%s): bed_id=%s nurse_mac=%s paired=%d\n",
+                  cfgSource, config.bed_id,
+                  config.nurse_mac[0] ? config.nurse_mac : "(not configured)",
+                  config.paired);
 
     WiFi.mode(WIFI_STA);
     bool espnow_ok = (esp_now_init() == ESP_OK);
